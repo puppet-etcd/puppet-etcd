@@ -1,7 +1,14 @@
 # == Class: etcd::config
 #
 class etcd::config {
-  if $::osfamily == 'Ubuntu' {
+  # Compute a bunch of variables to be compatible with both very old facts and new ones
+  $has_os_facts = ($::facts != undef and $::facts['os'] != undef)
+  $has_os_family_fact = ($has_os_facts and $::facts['os']['family'] != undef)
+  $has_os_release_facts = ($has_os_facts and $::facts['os']['release'] != undef)
+  $os_family = $has_os_family_fact ? { false => $::osfamily, default => $::facts['os']['family'] }
+  $os_distro_release_major = $has_os_release_facts ? { false => $::operatingsystemmajrelease, default => $facts['os']['release']['major'] }
+
+  if $os_family == 'Ubuntu' {
     file { '/etc/etcd':
       ensure => 'directory',
       owner  => 'etcd',
@@ -23,7 +30,7 @@ class etcd::config {
     content => template("${module_name}/etc/etcd/etcd.yml.erb"),
   }
 
-  if $::etcd::manage_package and $::etcd::journald_forward_enable and $::operatingsystemmajrelease == '7' {
+  if $::etcd::manage_package and $::etcd::journald_forward_enable and String($os_distro_release_major) == '7' {
     file { '/etc/systemd/system/etcd.service.d':
       ensure => 'directory',
       owner  => 'root',
@@ -43,7 +50,7 @@ class etcd::config {
     }
   }
 
-  if $::operatingsystemmajrelease == '6' {
+  if String($os_distro_release_major) == '6' {
     file { '/etc/init.d/etcd':
       ensure  => file,
       owner   => 'root',

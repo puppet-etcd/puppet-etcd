@@ -311,12 +311,19 @@ class etcd (
   if $peer_key_file { validate_absolute_path($peer_key_file) }
   if $peer_trusted_ca_file { validate_absolute_path($peer_trusted_ca_file) }
 
+  # Compute a bunch of variables to be compatible with both very old facts and new ones
+  $has_networking_facts = ($::facts != undef and $::facts['networking'] != undef)
+  $has_networking_fqdn_fact = ($has_networking_facts and $::facts['networking']['fqdn'] != undef)
+  $has_networking_hostname_fact = ($has_networking_facts and $::facts['networking']['hostname'] != undef)
+  $networking_fqdn = $has_networking_fqdn_fact ? { false => $::fqdn, default => $::facts['networking']['fqdn'] }
+  $networking_hostname = $has_networking_hostname_fact ? { false => $::hostname, default => $::facts['networking']['hostname'] }
+
   if $proxy {
     validate_re($proxy, '^(on|off|readonly)$')
     $real_proxy = $proxy
   } else {
     $str = join(any2array($initial_cluster), '|')
-    if $::fqdn in $str or $::ipaddress in $str {
+    if $networking_fqdn in $str or $networking_hostname in $str {
       $real_proxy = 'off'
     } else {
       $real_proxy = 'on'
