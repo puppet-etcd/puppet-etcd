@@ -8,9 +8,16 @@ class etcd::params {
   $manage_package = true
   $manage_service = true
 
-  case $::osfamily {
+  # Compute a bunch of variables to be compatible with both very old facts and new ones
+  $has_os_facts = ($::facts != undef and $::facts['os'] != undef)
+  $has_os_family_fact = ($has_os_facts and $::facts['os']['family'] != undef)
+  $has_os_release_facts = ($has_os_facts and $::facts['os']['release'] != undef)
+  $os_family = $has_os_family_fact ? { false => $::osfamily, default => $::facts['os']['family'] }
+  $os_distro_release_major = $has_os_release_facts ? { false => $::operatingsystemmajrelease, default => $facts['os']['release']['major'] }
+
+  case $os_family {
     'RedHat' : {
-      case $::operatingsystemmajrelease {
+      case String($os_distro_release_major) {
         '6'     : { $config_file_path = '/etc/sysconfig/etcd' }
         default : { $config_file_path = '/etc/etcd/etcd.conf' }
       }
